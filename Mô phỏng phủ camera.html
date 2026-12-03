@@ -206,17 +206,28 @@ class RNG{
 
 /* ---------- Instance (định dạng OR-Library) ---------- */
 function parseInstance(text,name){
-  const t=text.split(/\s+/).filter(Boolean).map(Number);
-  if(t.length<3||t.some(Number.isNaN))throw new Error('Tệp không đúng định dạng OR-Library');
-  let p=0;const m=t[p++],n=t[p++];
-  const cost=[];for(let j=0;j<n;j++)cost.push(t[p++]);
+  const t=text.trim().split(/\s+/);
+  let p=0;
+  function integer(label,min,max){
+    const token=t[p++], v=Number(token);
+    if(!token || !/^\d+$/.test(token) || !Number.isSafeInteger(v) || v<min || v>max)
+      throw new Error(label+' không hợp lệ: '+(token||'(thiếu)'));
+    return v;
+  }
+  const m=integer('Số hàng',1,t.length),n=integer('Số camera',1,t.length-p);
+  const cost=[];for(let j=0;j<n;j++)cost.push(integer('Chi phí camera '+(j+1),0,Number.MAX_SAFE_INTEGER));
   const rows=[],cols=Array.from({length:n},()=>[]);
   for(let i=0;i<m;i++){
-    const k=t[p++];const r=[];
-    for(let q=0;q<k;q++){const c=t[p++]-1;if(c>=0&&c<n){r.push(c);cols[c].push(i)}}
+    const label='Hàng '+(i+1);
+    const k=integer(label+' – số camera phủ',1,n),r=[],seen=new Set();
+    for(let q=0;q<k;q++){
+      const c=integer(label+' – mã camera (1–'+n+')',1,n)-1;
+      if(seen.has(c))throw new Error(label+' lặp camera '+(c+1));
+      seen.add(c);r.push(c);cols[c].push(i);
+    }
     rows.push(r);
   }
-  if(rows.some(r=>!r.length))throw new Error('Có ngã tư không được camera nào phủ');
+  if(p!==t.length)throw new Error('Tệp còn dữ liệu sau hàng '+m);
   return {name,m,n,cost,rows,cols,colset:cols.map(c=>new Set(c))};
 }
 function genInstance(m,n,density,seed){
